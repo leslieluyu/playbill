@@ -1,0 +1,96 @@
+---
+import Base from "../../layouts/Base.astro";
+
+const chips = [
+  { zh: "适合12、13岁小朋友看的优秀电影", en: "Great films for 12–13 year olds" },
+  { zh: "北野武导演的电影", en: "Films by Takeshi Kitano" },
+  { zh: "安静适合睡觉前看的电影", en: "Quiet films for bedtime" },
+  { zh: "像寄生虫但更轻一点的电影", en: "Like Parasite, but lighter" },
+  { zh: "下雨天适合看的电影", en: "Something for a rainy Sunday" },
+];
+---
+
+<Base
+  titleZh="荐片"
+  titleEn="Recommend"
+  description="用自然语言从场刊片单里推荐影视作品。"
+>
+  <header class="mast recommend-mast">
+    <div class="wrap">
+      <p class="kicker">
+        <a href="/" class="recommend-back">
+          <span class="zh">← 回片单</span>
+          <span class="en">← Back to lists</span>
+        </a>
+      </p>
+      <h1>
+        <span class="zh">荐片</span>
+        <span class="en">Recommend</span>
+      </h1>
+      <p class="dek">
+        <span class="zh">描述心情、年龄或口味；本地模型会解析意图，再从片单里挑几部。顶栏搜索仍是查片名。</span>
+        <span class="en">Describe a mood, age, or taste. A local model parses intent and picks from the catalog. Header search still looks up titles.</span>
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap recommend-page" id="recommend-page">
+    <form class="home-recommend-form recommend-page-form" id="recommend-form">
+      <label class="sr-only" for="recommend-q">
+        <span class="zh">推荐描述</span>
+        <span class="en">Recommendation prompt</span>
+      </label>
+      <textarea
+        id="recommend-q"
+        name="q"
+        rows="2"
+        maxlength="240"
+        required
+        enterkeyhint="go"
+        data-ph-zh="例如：适合12岁小朋友看的动画，或者北野武早期的片子…"
+        data-ph-en="e.g. animation for a 12-year-old, or early Kitano…"
+        placeholder="例如：适合12岁小朋友看的动画，或者北野武早期的片子…"
+      ></textarea>
+      <div class="home-recommend-actions">
+        <button type="submit" class="home-recommend-submit" id="recommend-submit">
+          <span class="zh">荐一下</span>
+          <span class="en">Recommend</span>
+        </button>
+      </div>
+    </form>
+
+    <ul class="home-recommend-chips" aria-label="Examples">
+      {
+        chips.map((c) => (
+          <li>
+            <button type="button" class="home-recommend-chip" data-q-zh={c.zh} data-q-en={c.en}>
+              <span class="zh">{c.zh}</span>
+              <span class="en">{c.en}</span>
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="home-recommend-progress recommend-page-progress" id="recommend-progress" hidden>
+      <div class="home-recommend-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="home-recommend-bar-fill" id="recommend-bar-fill"></div>
+      </div>
+      <div class="home-recommend-log" id="recommend-log" aria-live="polite"></div>
+      <p class="recommend-log-summary" id="recommend-log-summary" hidden></p>
+    </div>
+
+    <div class="home-recommend-results recommend-page-results" id="recommend-results" hidden></div>
+
+    <div class="recommend-more-wrap" id="recommend-more-wrap" hidden>
+      <button type="button" class="recommend-more" id="recommend-more">
+        <span class="zh">换一批</span>
+        <span class="en">Another batch</span>
+      </button>
+    </div>
+  </main>
+</Base>
+
+<script>
+  import "../../scripts/recommend-page.ts";
+</script>

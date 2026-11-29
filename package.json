@@ -38,7 +38,10 @@
     "emmy-seed": "python3 scripts/build-emmy-seed.py",
     "critics-choice-seed": "python3 scripts/build-critics-choice-seed.py",
     "academy-awards-seed": "python3 scripts/build-academy-awards-seed.py",
-    "tv-awards-seed": "python3 scripts/build-tv-awards-seed.py"
+    "tv-awards-seed": "python3 scripts/build-tv-awards-seed.py",
+    "test-recommend": "node --no-warnings scripts/test-recommend.mjs",
+    "audit-recommend": "node --no-warnings scripts/audit-recommend.mjs",
+    "certifications": "node --no-warnings --env-file=.env scripts/fetch-certifications.mjs"
   },
   "dependencies": {
     "astro": "^7.3.8",

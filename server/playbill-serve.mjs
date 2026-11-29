@@ -7,6 +7,7 @@
  *   PLAYBILL_DB     — path to playbill.db (default: repo db/playbill.db)
  *   PLAYBILL_PORT   — listen port (default 8787)
  *   PLAYBILL_HOST   — bind address (default 127.0.0.1)
+ *   OLLAMA_HOST / OLLAMA_RECOMMEND_MODEL — for GET /api/recommend
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -14,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { searchCatalog } from "./search.mjs";
+import { recommendCatalog } from "./recommend.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -79,6 +81,84 @@ function handleSearch(req, res, url) {
   sendJson(res, 200, { hits });
 }
 
+function wantsRecommendStream(req, url) {
+  if (url.searchParams.get("stream") === "1") return true;
+  const accept = String(req.headers.accept ?? "");
+  return accept.includes("text/event-stream");
+}
+
+function writeSse(res, event, data) {
+  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+async function handleRecommend(req, res, url) {
+  const q = (url.searchParams.get("q") ?? "").trim();
+  if (!q) {
+    sendJson(res, 400, { error: "missing q" });
+    return;
+  }
+  if (q.length > 240) {
+    sendJson(res, 400, { error: "query too long" });
+    return;
+  }
+  const limit = Math.min(Number(url.searchParams.get("limit") ?? 8) || 8, 20);
+  // Default: heuristic rank. Opt in to LLM rerank with rerank=1.
+  const rerank = url.searchParams.get("rerank") === "1";
+  const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0);
+  const excludeIds = String(url.searchParams.get("exclude") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 200);
+  const stream = wantsRecommendStream(req, url);
+  try {
+    getDb();
+  } catch (e) {
+    sendJson(res, 503, { error: "database unavailable", detail: String(e.message ?? e) });
+    return;
+  }
+
+  if (stream) {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store",
+      Connection: "keep-alive",
+    });
+    const onStage = (stage, payload = {}) => {
+      if (stage === "done") {
+        writeSse(res, "done", {
+          message: payload.message,
+          count: payload.count,
+          ...(payload.result ?? {}),
+        });
+        return;
+      }
+      writeSse(res, stage, payload);
+    };
+    try {
+      await recommendCatalog(getDb(), q, { limit, rerank, offset, excludeIds, onStage });
+    } catch (e) {
+      writeSse(res, "error", {
+        message: "推荐暂时不可用",
+        error: "recommend failed",
+        detail: String(e.message ?? e),
+      });
+    }
+    res.end();
+    return;
+  }
+
+  try {
+    const result = await recommendCatalog(getDb(), q, { limit, rerank, offset, excludeIds });
+    sendJson(res, 200, result);
+  } catch (e) {
+    sendJson(res, 502, {
+      error: "recommend failed",
+      detail: String(e.message ?? e),
+    });
+  }
+}
+
 function serveStatic(req, res, urlPath) {
   let filePath = safePath(urlPath);
   if (!filePath) {
@@ -116,6 +196,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === "GET" && url.pathname === "/api/search") {
     handleSearch(req, res, url);
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/recommend") {
+    handleRecommend(req, res, url);
     return;
   }
 

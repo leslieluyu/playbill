@@ -35,6 +35,7 @@ const TABLES = [
   ["works", "id"],
   ["work_aliases", "work_id, ord"],
   ["work_genres", "work_id, genre_id"],
+  ["work_certifications", "work_id, country, source"],
   ["people", "id"],
   ["credits", "work_id, role, ord"],
   ["editorial", "work_id"],

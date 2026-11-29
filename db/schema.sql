@@ -148,3 +148,21 @@ CREATE TABLE IF NOT EXISTS person_awards (
   ord        INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS person_awards_person ON person_awards (person_id, ord, year);
+
+-- Parental / age certifications from TMDB (multi-country). Letter grades are often
+-- conservative; keep several countries + optional descriptors/notes as 详情.
+CREATE TABLE IF NOT EXISTS work_certifications (
+  work_id        TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+  country        TEXT NOT NULL,
+  certification  TEXT NOT NULL,
+  meaning_zh     TEXT,
+  meaning_en     TEXT,
+  age_approx     INTEGER,
+  descriptors    TEXT,
+  note           TEXT,
+  release_type   INTEGER,
+  source         TEXT NOT NULL DEFAULT 'tmdb',
+  fetched_at     TEXT NOT NULL,
+  PRIMARY KEY (work_id, country, source)
+);
+CREATE INDEX IF NOT EXISTS work_certifications_work ON work_certifications (work_id);

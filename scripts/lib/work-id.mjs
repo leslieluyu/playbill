@@ -12,6 +12,7 @@ const POSTER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 const WORK_ID_COLS = [
   ["work_aliases", "work_id"],
   ["work_genres", "work_id"],
+  ["work_certifications", "work_id"],
   ["credits", "work_id"],
   ["editorial", "work_id"],
   ["douban_subjects", "work_id"],
@@ -67,7 +68,15 @@ export function mergeWorkInto(db, from, to) {
   db.prepare("UPDATE list_highlights SET work_id = ? WHERE work_id = ?").run(to, from);
 
   // 1:1 tables: keep the canonical row if both exist.
-  for (const table of ["editorial", "work_aliases", "work_genres", "credits", "douban_subjects", "ratings"]) {
+  for (const table of [
+    "editorial",
+    "work_aliases",
+    "work_genres",
+    "work_certifications",
+    "credits",
+    "douban_subjects",
+    "ratings",
+  ]) {
     if (table === "editorial") {
       db.prepare("DELETE FROM editorial WHERE work_id = ? AND EXISTS (SELECT 1 FROM editorial WHERE work_id = ?)").run(from, to);
       db.prepare("UPDATE editorial SET work_id = ? WHERE work_id = ?").run(to, from);
@@ -75,6 +84,14 @@ export function mergeWorkInto(db, from, to) {
       db.prepare("DELETE FROM work_aliases WHERE work_id = ?").run(from);
     } else if (table === "work_genres") {
       db.prepare("DELETE FROM work_genres WHERE work_id = ?").run(from);
+    } else if (table === "work_certifications") {
+      // PK (work_id, country, source): drop duplicates on from, then rehome.
+      db.prepare(
+        `DELETE FROM work_certifications WHERE work_id = ? AND country IN (
+           SELECT country FROM work_certifications WHERE work_id = ?
+         )`,
+      ).run(from, to);
+      db.prepare("UPDATE work_certifications SET work_id = ? WHERE work_id = ?").run(to, from);
     } else if (table === "credits") {
       db.prepare("DELETE FROM credits WHERE work_id = ?").run(from);
     } else if (table === "douban_subjects") {

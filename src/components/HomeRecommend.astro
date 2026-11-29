@@ -1,0 +1,65 @@
+---
+const chips = [
+  { zh: "适合12、13岁小朋友看的优秀电影", en: "Great films for 12–13 year olds" },
+  { zh: "北野武导演的电影", en: "Films by Takeshi Kitano" },
+  { zh: "安静适合睡觉前看的电影", en: "Quiet films for bedtime" },
+  { zh: "像寄生虫但更轻一点的电影", en: "Like Parasite, but lighter" },
+  { zh: "下雨天适合看的电影", en: "Something for a rainy Sunday" },
+];
+---
+
+<section class="home-recommend" id="home-recommend" aria-labelledby="home-recommend-title">
+  <div class="wrap">
+    <header class="home-recommend-head">
+      <h2 id="home-recommend-title">
+        <span class="zh">不知道看什么</span>
+        <span class="en">Not sure what to watch</span>
+      </h2>
+      <p class="home-recommend-dek">
+        <span class="zh">用一句话描述心情、年龄或口味，从场刊片单里挑几部。和顶栏搜索不同：这里是推荐，不是查片名。</span>
+        <span class="en">Describe a mood, age, or taste in a sentence. Unlike the header search, this recommends — it doesn’t look up a title.</span>
+      </p>
+    </header>
+
+    <form class="home-recommend-form" id="home-recommend-form" action="/recommend/" method="get">
+      <label class="sr-only" for="home-recommend-q">
+        <span class="zh">推荐描述</span>
+        <span class="en">Recommendation prompt</span>
+      </label>
+      <textarea
+        id="home-recommend-q"
+        name="q"
+        rows="2"
+        maxlength="240"
+        required
+        enterkeyhint="go"
+        data-ph-zh="例如：适合12岁小朋友看的动画，或者北野武早期的片子…"
+        data-ph-en="e.g. animation for a 12-year-old, or early Kitano…"
+        placeholder="例如：适合12岁小朋友看的动画，或者北野武早期的片子…"
+      ></textarea>
+      <div class="home-recommend-actions">
+        <button type="submit" class="home-recommend-submit" id="home-recommend-submit">
+          <span class="zh">荐一下</span>
+          <span class="en">Recommend</span>
+        </button>
+      </div>
+    </form>
+
+    <ul class="home-recommend-chips" aria-label="Examples">
+      {
+        chips.map((c) => (
+          <li>
+            <a class="home-recommend-chip" href={`/recommend/?q=${encodeURIComponent(c.zh)}`} data-q-zh={c.zh} data-q-en={c.en}>
+              <span class="zh">{c.zh}</span>
+              <span class="en">{c.en}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<script>
+  import "../scripts/home-recommend.ts";
+</script>

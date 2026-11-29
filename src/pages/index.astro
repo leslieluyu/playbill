@@ -2,6 +2,7 @@
 import { getCollection } from "astro:content";
 import Base from "../layouts/Base.astro";
 import Bi from "../components/Bi.astro";
+import HomeRecommend from "../components/HomeRecommend.astro";
 import { home, lists as listCopy } from "../i18n";
 
 const lists = (await getCollection("lists")).sort((a, b) => a.data.order - b.data.order);
@@ -20,6 +21,7 @@ const lists = (await getCollection("lists")).sort((a, b) => a.data.order - b.dat
       </p>
     </div>
   </header>
+  <HomeRecommend />
   <main class="wrap" style="padding: 32px 0 80px">
     <ul class="shelf">
       {
