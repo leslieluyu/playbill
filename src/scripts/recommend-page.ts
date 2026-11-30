@@ -1,39 +1,93 @@
 import {
   STAGE_PCT,
+  RECOMMEND_Q_KEY,
   isEn,
-  recommendUrl,
   renderResultsHtml,
   streamRecommend,
   summarizeDone,
   type RecommendResult,
 } from "./recommend-client";
+import {
+  addFavorite,
+  fetchFavoriteIds,
+  fetchMe,
+  logout,
+  removeFavorite,
+  requestMagicLink,
+  type AuthUser,
+} from "./auth-client";
+
+export type ResultView = "reel" | "grid" | "list";
+
+const VIEW_KEY = "playbill-recommend-view";
+const VIEWS: ResultView[] = ["reel", "grid", "list"];
+
+function readStoredView(): ResultView {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    if (v === "reel" || v === "grid" || v === "list") return v;
+  } catch {
+    /* ignore */
+  }
+  return "reel";
+}
+
+function takePendingQuery(): string {
+  try {
+    const q = sessionStorage.getItem(RECOMMEND_Q_KEY)?.trim() ?? "";
+    if (q) sessionStorage.removeItem(RECOMMEND_Q_KEY);
+    return q;
+  } catch {
+    return "";
+  }
+}
 
 function init() {
   const root = document.getElementById("recommend-page");
   const form = document.getElementById("recommend-form") as HTMLFormElement | null;
   const input = document.getElementById("recommend-q") as HTMLTextAreaElement | null;
   const submit = document.getElementById("recommend-submit") as HTMLButtonElement | null;
+  const chips = document.getElementById("recommend-chips");
   const progress = document.getElementById("recommend-progress");
   const bar = progress?.querySelector(".home-recommend-bar") as HTMLElement | null;
   const fill = document.getElementById("recommend-bar-fill");
   const log = document.getElementById("recommend-log");
+  const statusRow = document.getElementById("recommend-status-row");
   const summary = document.getElementById("recommend-log-summary");
+  const viewToggle = document.getElementById("recommend-view-toggle");
   const results = document.getElementById("recommend-results");
   const moreWrap = document.getElementById("recommend-more-wrap");
   const moreBtn = document.getElementById("recommend-more") as HTMLButtonElement | null;
+  const authEl = document.getElementById("recommend-auth");
+  const loginDialog = document.getElementById("recommend-login-dialog") as HTMLDialogElement | null;
+  const loginForm = document.getElementById("recommend-login-form") as HTMLFormElement | null;
+  const loginEmail = document.getElementById("recommend-login-email") as HTMLInputElement | null;
+  const loginStatus = document.getElementById("recommend-login-status");
+  const loginCancel = document.getElementById("recommend-login-cancel");
+  const loginBtn = document.getElementById("recommend-login-btn");
   if (
     !root ||
     !form ||
     !input ||
     !submit ||
+    !chips ||
     !progress ||
     !bar ||
     !fill ||
     !log ||
+    !statusRow ||
     !summary ||
+    !viewToggle ||
     !results ||
     !moreWrap ||
-    !moreBtn
+    !moreBtn ||
+    !authEl ||
+    !loginDialog ||
+    !loginForm ||
+    !loginEmail ||
+    !loginStatus ||
+    !loginCancel ||
+    !loginBtn
   ) {
     return;
   }
@@ -43,12 +97,101 @@ function init() {
   let intentLine = "";
   let activeQuery = "";
   let nextOffset = 0;
+  let view: ResultView = readStoredView();
+  let user: AuthUser | null = null;
+  let favoriteIds = new Set<string>();
+  let lastPayload: RecommendResult | null = null;
+
+  function applyView(next: ResultView) {
+    view = next;
+    results.dataset.view = next;
+    viewToggle.querySelectorAll<HTMLButtonElement>(".recommend-view-btn").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.view === next));
+    });
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }
+  applyView(view);
+
+  function setHasResults(on: boolean) {
+    root.classList.toggle("has-results", on);
+    document.body.classList.toggle("recommend-has-results", on);
+    chips.hidden = on;
+  }
 
   function syncPlaceholder() {
     input.placeholder = isEn() ? (input.dataset.phEn ?? "") : (input.dataset.phZh ?? "");
   }
   syncPlaceholder();
   document.addEventListener("playbill-lang", syncPlaceholder);
+
+  function renderAuth() {
+    authEl.innerHTML = "";
+    if (user) {
+      const email = document.createElement("span");
+      email.className = "recommend-auth-email";
+      email.textContent = user.email;
+      email.title = user.email;
+      const out = document.createElement("button");
+      out.type = "button";
+      out.textContent = isEn() ? "Sign out" : "退出";
+      out.addEventListener("click", async () => {
+        await logout();
+        user = null;
+        favoriteIds = new Set();
+        renderAuth();
+        if (lastPayload) paintResults(lastPayload);
+      });
+      authEl.append(email, out);
+    } else {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "recommend-login-btn";
+      btn.innerHTML = `<span class="zh">登录</span><span class="en">Sign in</span>`;
+      btn.addEventListener("click", () => openLogin());
+      authEl.append(btn);
+    }
+  }
+
+  function openLogin() {
+    loginStatus.textContent = "";
+    loginEmail.value = "";
+    loginDialog.showModal();
+    loginEmail.focus();
+  }
+
+  loginCancel.addEventListener("click", () => loginDialog.close());
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = loginEmail.value.trim();
+    if (!email) return;
+    loginStatus.textContent = isEn() ? "Sending…" : "发送中…";
+    try {
+      const res = await requestMagicLink(email);
+      if (res.devLink) {
+        loginStatus.innerHTML = isEn()
+          ? `Dev mode — <a href="${res.devLink}">open magic link</a>`
+          : `开发模式 — <a href="${res.devLink}">打开登录链接</a>`;
+      } else {
+        loginStatus.textContent = isEn()
+          ? "Check your email for the sign-in link."
+          : "请查收邮箱里的登录链接。";
+      }
+    } catch (err) {
+      loginStatus.textContent = isEn()
+        ? `Could not send: ${(err as Error).message}`
+        : `发送失败：${(err as Error).message}`;
+    }
+  });
+
+  async function refreshAuth() {
+    user = await fetchMe();
+    favoriteIds = user ? await fetchFavoriteIds() : new Set();
+    renderAuth();
+  }
 
   function setBusy(busy: boolean) {
     submit.disabled = busy;
@@ -58,6 +201,9 @@ function init() {
     root.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>(".home-recommend-chip").forEach((el) => {
       if (el instanceof HTMLButtonElement) el.disabled = busy;
       else el.setAttribute("aria-disabled", String(busy));
+    });
+    viewToggle.querySelectorAll<HTMLButtonElement>(".recommend-view-btn").forEach((btn) => {
+      btn.disabled = busy;
     });
   }
 
@@ -87,7 +233,7 @@ function init() {
 
   function appendLog(text: string, kind = "info") {
     log.hidden = false;
-    summary.hidden = true;
+    statusRow.hidden = true;
     const line = document.createElement("div");
     line.className = `home-recommend-log-line home-recommend-log-line--${kind}`;
     const stamp = document.createElement("span");
@@ -104,10 +250,51 @@ function init() {
   function collapseLog(text: string) {
     log.innerHTML = "";
     log.hidden = true;
-    summary.hidden = false;
+    statusRow.hidden = false;
     summary.textContent = text;
     progress.classList.add("is-done");
   }
+
+  function paintResults(payload: RecommendResult) {
+    lastPayload = payload;
+    results.innerHTML = renderResultsHtml(payload, { favoriteIds });
+    results.hidden = false;
+    const hasItems = (payload.items?.length ?? 0) > 0;
+    setHasResults(hasItems || Boolean(payload.emptyReason || payload.meta?.emptyReason));
+    viewToggle.hidden = !hasItems;
+  }
+
+  results.addEventListener("click", async (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".home-recommend-fav");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const workId = btn.dataset.favId;
+    if (!workId) return;
+    if (!user) {
+      openLogin();
+      return;
+    }
+    const on = btn.getAttribute("aria-pressed") === "true";
+    btn.disabled = true;
+    try {
+      if (on) {
+        await removeFavorite(workId);
+        favoriteIds.delete(workId);
+        btn.setAttribute("aria-pressed", "false");
+        btn.textContent = "♡";
+      } else {
+        await addFavorite(workId);
+        favoriteIds.add(workId);
+        btn.setAttribute("aria-pressed", "true");
+        btn.textContent = "♥";
+      }
+    } catch (err) {
+      if ((err as Error).message === "login required") openLogin();
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   function resetRun({ keepResults = false } = {}) {
     clearPulse();
@@ -118,36 +305,27 @@ function init() {
       results.innerHTML = "";
       results.hidden = true;
       moreWrap.hidden = true;
+      lastPayload = null;
+      setHasResults(false);
+      viewToggle.hidden = true;
     }
     log.innerHTML = "";
     log.hidden = false;
-    summary.hidden = true;
+    statusRow.hidden = true;
     summary.textContent = "";
     progress.hidden = false;
     progress.classList.remove("is-done");
     setProgress(0, false);
   }
 
-  function goToQuery(q: string, replace = false) {
-    const url = recommendUrl(q);
-    if (replace) history.replaceState(null, "", url);
-    else if (location.pathname + location.search !== url) {
-      history.pushState(null, "", url);
-    }
-  }
-
   function showMore(visible: boolean) {
     moreWrap.hidden = !visible;
   }
 
-  async function runRecommend(
-    q: string,
-    { pushUrl = true, offset = 0, refreshing = false } = {},
-  ) {
+  async function runRecommend(q: string, { offset = 0, refreshing = false } = {}) {
     const trimmed = q.trim();
     if (!trimmed) return;
     input.value = trimmed;
-    if (pushUrl && !refreshing) goToQuery(trimmed, false);
     document.title = isEn() ? `Recommend · ${trimmed}` : `荐片 · ${trimmed}`;
 
     if (!refreshing) {
@@ -192,14 +370,13 @@ function init() {
               setProgress(100, false);
               const parts = [intentLine, summarizeDone(payload)].filter(Boolean);
               collapseLog(parts.join(" · "));
-              results.innerHTML = renderResultsHtml(payload);
-              results.hidden = false;
+              paintResults(payload);
               const meta = payload.meta ?? {};
               nextOffset = meta.nextOffset ?? 0;
-              // Show when there is (or was) a larger pool to page / wrap through.
-              const canMore =
-                (payload.items?.length ?? 0) > 0 && (meta.candidateCount ?? 0) > (payload.items?.length ?? 0);
-              showMore(canMore);
+              const n = payload.items?.length ?? 0;
+              const cand = meta.candidateCount ?? 0;
+              const canMore = n > 0 && cand > n;
+              showMore(canMore || (n > 0 && cand > 0 && Boolean(meta.hasMore)));
               if (refreshing) {
                 results.scrollIntoView({ behavior: "smooth", block: "start" });
               }
@@ -258,33 +435,36 @@ function init() {
     });
   });
 
+  viewToggle.querySelectorAll<HTMLButtonElement>(".recommend-view-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.view as ResultView | undefined;
+      if (!next || !VIEWS.includes(next) || next === view) return;
+      applyView(next);
+    });
+  });
+
   moreBtn.addEventListener("click", () => {
     const q = activeQuery || input.value.trim();
     if (!q) return;
     void runRecommend(q, {
-      pushUrl: false,
       offset: nextOffset,
       refreshing: true,
     });
   });
 
-  window.addEventListener("popstate", () => {
-    const q = new URLSearchParams(location.search).get("q")?.trim() ?? "";
-    input.value = q;
-    if (q) void runRecommend(q, { pushUrl: false });
-    else {
-      abort?.abort();
-      progress.hidden = true;
-      results.hidden = true;
-      results.innerHTML = "";
-      moreWrap.hidden = true;
+  void refreshAuth().then(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("login") === "ok") {
+      params.delete("login");
+      const next = `${location.pathname}${params.toString() ? `?${params}` : ""}${location.hash}`;
+      history.replaceState({}, "", next);
     }
   });
 
-  const initial = new URLSearchParams(location.search).get("q")?.trim() ?? "";
-  if (initial) {
-    input.value = initial;
-    void runRecommend(initial, { pushUrl: true });
+  const pending = takePendingQuery();
+  if (pending) {
+    input.value = pending;
+    void runRecommend(pending);
   }
 }
 

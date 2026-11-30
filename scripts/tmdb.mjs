@@ -16,7 +16,7 @@ import { createTranslator } from "./lib/translate.mjs";
 import { COUNTRIES, fillWorkFacts, saveGenres, workNeedsFacts } from "./lib/tmdb-facts.mjs";
 
 const OUT = "public/posters";
-const SIZE = "w342";
+const SIZE = process.env.TMDB_POSTER_SIZE || "w780";
 const token = process.env.TMDB_API_READ_ACCESS_TOKEN;
 if (!token) throw new Error("TMDB_API_READ_ACCESS_TOKEN missing; put it in .env");
 

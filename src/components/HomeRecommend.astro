@@ -28,7 +28,6 @@ const chips = [
       </label>
       <textarea
         id="home-recommend-q"
-        name="q"
         rows="2"
         maxlength="240"
         required
@@ -49,7 +48,7 @@ const chips = [
       {
         chips.map((c) => (
           <li>
-            <a class="home-recommend-chip" href={`/recommend/?q=${encodeURIComponent(c.zh)}`} data-q-zh={c.zh} data-q-en={c.en}>
+            <a class="home-recommend-chip" href="/recommend/" data-q-zh={c.zh} data-q-en={c.en}>
               <span class="zh">{c.zh}</span>
               <span class="en">{c.en}</span>
             </a>

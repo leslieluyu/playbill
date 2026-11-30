@@ -166,3 +166,13 @@ CREATE TABLE IF NOT EXISTS work_certifications (
   PRIMARY KEY (work_id, country, source)
 );
 CREATE INDEX IF NOT EXISTS work_certifications_work ON work_certifications (work_id);
+
+-- Optional plot embeddings for recommend semantic retrieval (built offline).
+CREATE TABLE IF NOT EXISTS work_embeddings (
+  work_id    TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+  model      TEXT NOT NULL,
+  dims       INTEGER NOT NULL,
+  embedding  TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS work_embeddings_model ON work_embeddings (model);

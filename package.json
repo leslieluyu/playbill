@@ -41,6 +41,9 @@
     "tv-awards-seed": "python3 scripts/build-tv-awards-seed.py",
     "test-recommend": "node --no-warnings scripts/test-recommend.mjs",
     "audit-recommend": "node --no-warnings scripts/audit-recommend.mjs",
+    "audit-recommend-contract": "node --no-warnings scripts/audit-recommend-contract.mjs",
+    "build-recommend-embeddings": "node --no-warnings scripts/build-recommend-embeddings.mjs",
+    "upgrade-posters": "node --no-warnings --env-file=.env scripts/upgrade-posters.mjs",
     "certifications": "node --no-warnings --env-file=.env scripts/fetch-certifications.mjs"
   },
   "dependencies": {

@@ -15,24 +15,57 @@ const chips = [
   titleEn="Recommend"
   description="用自然语言从场刊片单里推荐影视作品。"
 >
-  <header class="mast recommend-mast">
-    <div class="wrap">
-      <p class="kicker">
-        <a href="/" class="recommend-back">
-          <span class="zh">← 回片单</span>
-          <span class="en">← Back to lists</span>
-        </a>
-      </p>
+  <header class="recommend-mast">
+    <div class="wrap recommend-mast-inner">
+      <a href="/" class="recommend-back">
+        <span class="zh">← 回片单</span>
+        <span class="en">← Back to lists</span>
+      </a>
       <h1>
         <span class="zh">荐片</span>
         <span class="en">Recommend</span>
       </h1>
-      <p class="dek">
-        <span class="zh">描述心情、年龄或口味；本地模型会解析意图，再从片单里挑几部。顶栏搜索仍是查片名。</span>
-        <span class="en">Describe a mood, age, or taste. A local model parses intent and picks from the catalog. Header search still looks up titles.</span>
-      </p>
+      <div class="recommend-auth" id="recommend-auth">
+        <button type="button" id="recommend-login-btn">
+          <span class="zh">登录</span>
+          <span class="en">Sign in</span>
+        </button>
+      </div>
     </div>
   </header>
+
+  <dialog class="recommend-login-dialog" id="recommend-login-dialog">
+    <form class="recommend-login-panel" id="recommend-login-form" method="dialog">
+      <h2>
+        <span class="zh">邮箱登录</span>
+        <span class="en">Email sign-in</span>
+      </h2>
+      <p>
+        <span class="zh">我们会发一封登录链接到你的邮箱，点开即可在各设备同步收藏。</span>
+        <span class="en">We'll email you a magic link so favorites sync across devices.</span>
+      </p>
+      <label class="sr-only" for="recommend-login-email">Email</label>
+      <input
+        id="recommend-login-email"
+        name="email"
+        type="email"
+        required
+        autocomplete="email"
+        placeholder="you@example.com"
+      />
+      <p class="recommend-login-status" id="recommend-login-status" aria-live="polite"></p>
+      <div class="recommend-login-actions">
+        <button type="button" id="recommend-login-cancel">
+          <span class="zh">取消</span>
+          <span class="en">Cancel</span>
+        </button>
+        <button type="submit" class="recommend-login-submit" id="recommend-login-submit">
+          <span class="zh">发送链接</span>
+          <span class="en">Send link</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
 
   <main class="wrap recommend-page" id="recommend-page">
     <form class="home-recommend-form recommend-page-form" id="recommend-form">
@@ -43,7 +76,7 @@ const chips = [
       <textarea
         id="recommend-q"
         name="q"
-        rows="2"
+        rows="1"
         maxlength="240"
         required
         enterkeyhint="go"
@@ -51,15 +84,13 @@ const chips = [
         data-ph-en="e.g. animation for a 12-year-old, or early Kitano…"
         placeholder="例如：适合12岁小朋友看的动画，或者北野武早期的片子…"
       ></textarea>
-      <div class="home-recommend-actions">
-        <button type="submit" class="home-recommend-submit" id="recommend-submit">
-          <span class="zh">荐一下</span>
-          <span class="en">Recommend</span>
-        </button>
-      </div>
+      <button type="submit" class="home-recommend-submit" id="recommend-submit">
+        <span class="zh">荐一下</span>
+        <span class="en">Recommend</span>
+      </button>
     </form>
 
-    <ul class="home-recommend-chips" aria-label="Examples">
+    <ul class="home-recommend-chips recommend-chips" aria-label="Examples" id="recommend-chips">
       {
         chips.map((c) => (
           <li>
@@ -77,10 +108,31 @@ const chips = [
         <div class="home-recommend-bar-fill" id="recommend-bar-fill"></div>
       </div>
       <div class="home-recommend-log" id="recommend-log" aria-live="polite"></div>
-      <p class="recommend-log-summary" id="recommend-log-summary" hidden></p>
+      <div class="recommend-status-row" id="recommend-status-row" hidden>
+        <p class="recommend-log-summary" id="recommend-log-summary"></p>
+        <div class="recommend-view-toggle" id="recommend-view-toggle" role="group" aria-label="Result layout">
+          <button type="button" class="recommend-view-btn" data-view="reel" aria-pressed="true">
+            <span class="zh">海报</span>
+            <span class="en">Posters</span>
+          </button>
+          <button type="button" class="recommend-view-btn" data-view="grid" aria-pressed="false">
+            <span class="zh">格子</span>
+            <span class="en">Grid</span>
+          </button>
+          <button type="button" class="recommend-view-btn" data-view="list" aria-pressed="false">
+            <span class="zh">列表</span>
+            <span class="en">List</span>
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div class="home-recommend-results recommend-page-results" id="recommend-results" hidden></div>
+    <div
+      class="home-recommend-results recommend-page-results"
+      id="recommend-results"
+      data-view="reel"
+      hidden
+    ></div>
 
     <div class="recommend-more-wrap" id="recommend-more-wrap" hidden>
       <button type="button" class="recommend-more" id="recommend-more">

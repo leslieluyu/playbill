@@ -7,12 +7,16 @@ Type=simple
 User=luyu
 Group=luyu
 WorkingDirectory=/home/luyu/projects/playbill
-Environment=PLAYBILL_STATIC=/home/luyu/services/playbill
+# Static root = repo dist/ (agent-writable). Do not use /home/luyu/services/playbill.
+Environment=PLAYBILL_STATIC=/home/luyu/projects/playbill/dist
 Environment=PLAYBILL_DB=/home/luyu/projects/playbill/db/playbill.db
 Environment=PLAYBILL_HOST=127.0.0.1
 Environment=PLAYBILL_PORT=8797
+Environment=PLAYBILL_PUBLIC_ORIGIN=https://playbill.icdp.uk
+Environment=PLAYBILL_COOKIE_SECURE=1
 Environment=OLLAMA_HOST=http://192.168.50.75:11434
 Environment=OLLAMA_RECOMMEND_MODEL=qwen2.5:7b
+# Optional: RESEND_API_KEY + PLAYBILL_MAIL_FROM for real magic-link email
 ExecStart=/home/luyu/.local/bin/node --no-warnings server/playbill-serve.mjs --api-only
 Restart=on-failure
 RestartSec=3

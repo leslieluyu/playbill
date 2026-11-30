@@ -1,4 +1,4 @@
-import { isEn, recommendUrl } from "./recommend-client";
+import { isEn, RECOMMEND_Q_KEY, recommendUrl } from "./recommend-client";
 
 function init() {
   const root = document.getElementById("home-recommend");
@@ -15,7 +15,12 @@ function init() {
   function go(q: string) {
     const trimmed = q.trim();
     if (!trimmed) return;
-    location.assign(recommendUrl(trimmed));
+    try {
+      sessionStorage.setItem(RECOMMEND_Q_KEY, trimmed);
+    } catch {
+      /* ignore */
+    }
+    location.assign(recommendUrl());
   }
 
   form.addEventListener("submit", (e) => {

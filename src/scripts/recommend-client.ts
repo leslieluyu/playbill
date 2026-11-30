@@ -4,6 +4,7 @@ export const STAGE_PCT: Record<string, number> = {
   start: 12,
   intent: 35,
   candidates: 55,
+  resolve: 45,
   rerank: 78,
   done: 100,
   error: 100,
@@ -17,6 +18,8 @@ export type Cert = {
   ageApprox?: number | null;
 };
 
+export type ListChip = { id: string; title: string };
+
 export type RecommendItem = {
   id: string;
   kind: string;
@@ -28,6 +31,9 @@ export type RecommendItem = {
   poster?: string | null;
   href: string;
   reason?: string | null;
+  genres?: string[];
+  lists?: ListChip[];
+  listCount?: number;
   parental?: {
     softAgeApprox?: number | null;
     certifications?: Cert[];
@@ -58,6 +64,7 @@ export type RecommendResult = {
     wrapped?: boolean;
     intentCached?: boolean;
     emptyReason?: string | null;
+    hardLocks?: string[];
   };
   message?: string;
   count?: number;
@@ -90,8 +97,11 @@ export function sortCerts(certs: Cert[]) {
   );
 }
 
-export function recommendUrl(q: string) {
-  return `/recommend/?q=${encodeURIComponent(q)}`;
+/** sessionStorage key for homepage → /recommend/ handoff (no ?q= in the URL). */
+export const RECOMMEND_Q_KEY = "playbill-recommend-q";
+
+export function recommendUrl(_q?: string) {
+  return `/recommend/`;
 }
 
 export function renderParentalHtml(it: RecommendItem, guidanceNote?: string) {
@@ -123,7 +133,27 @@ export function renderParentalHtml(it: RecommendItem, guidanceNote?: string) {
   </details>`;
 }
 
-export function renderResultsHtml(data: RecommendResult) {
+function renderTagsHtml(it: RecommendItem) {
+  const chips: string[] = [];
+  for (const g of (it.genres ?? []).slice(0, 3)) {
+    chips.push(
+      `<span class="home-recommend-tag home-recommend-tag--genre">${escapeHtml(g)}</span>`,
+    );
+  }
+  for (const list of (it.lists ?? []).slice(0, 3)) {
+    chips.push(
+      `<a class="home-recommend-tag" href="/${escapeHtml(list.id)}/">${escapeHtml(list.title)}</a>`,
+    );
+  }
+  if (!chips.length) return "";
+  return `<div class="home-recommend-tags">${chips.join("")}</div>`;
+}
+
+export type RenderResultsOpts = {
+  favoriteIds?: Set<string>;
+};
+
+export function renderResultsHtml(data: RecommendResult, opts: RenderResultsOpts = {}) {
   const items = data.items ?? [];
   if (!items.length) {
     const why = data.emptyReason || data.meta?.emptyReason;
@@ -135,6 +165,7 @@ export function renderResultsHtml(data: RecommendResult) {
     }</p>`;
   }
   const note = data.parentalGuidance?.note;
+  const fav = opts.favoriteIds ?? new Set<string>();
   const rows = items
     .map((it) => {
       const ratings = [
@@ -148,15 +179,27 @@ export function renderResultsHtml(data: RecommendResult) {
         ? `<p class="home-recommend-reason">${escapeHtml(it.reason)}</p>`
         : "";
       const poster = it.poster
-        ? `<img class="home-recommend-poster" src="${escapeHtml(it.poster)}" alt="" loading="lazy" width="48" height="72" />`
+        ? `<img class="home-recommend-poster" src="${escapeHtml(it.poster)}" alt="" loading="lazy" width="440" height="660" />`
         : `<span class="home-recommend-poster home-recommend-poster--empty" aria-hidden="true"></span>`;
-      return `<li class="home-recommend-item">
+      const pressed = fav.has(it.id);
+      const favLabel = pressed
+        ? isEn()
+          ? "Remove favorite"
+          : "取消收藏"
+        : isEn()
+          ? "Favorite"
+          : "收藏";
+      return `<li class="home-recommend-item" data-work-id="${escapeHtml(it.id)}">
+        <button type="button" class="home-recommend-fav" data-fav-id="${escapeHtml(it.id)}" aria-pressed="${
+          pressed ? "true" : "false"
+        }" aria-label="${escapeHtml(favLabel)}">${pressed ? "♥" : "♡"}</button>
         <a class="home-recommend-link" href="${escapeHtml(it.href)}">
           ${poster}
           <span class="home-recommend-body">
             <span class="home-recommend-title">${escapeHtml(titleOf(it))}</span>
             <span class="home-recommend-meta">${escapeHtml([year, ratings].filter(Boolean).join(" · "))}</span>
             ${reason}
+            ${renderTagsHtml(it)}
           </span>
         </a>
         ${renderParentalHtml(it, note)}
